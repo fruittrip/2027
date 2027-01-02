@@ -6,13 +6,16 @@ The page keeps the trip in a JSON block and draws it with JavaScript. This scrip
 copies its styles, data and script into a standalone page, and also writes the
 whole itinerary as plain HTML inside <main>, so that tools that do not run
 JavaScript (search previews, AI assistants) can read it. Browsers hide that plain
-copy and show the interactive page.
+copy and show the interactive page. The forecast in weather.json, if any, is added
+to each stop (see weather.py).
 """
 import datetime
 import html
 import json
 import re
 import sys
+
+import weather
 
 WD = '日一二三四五六'
 MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -60,7 +63,11 @@ def time_range(trip, start, end):
     return ''
 
 
-def static_html(doc):
+def read_doc(page):
+    return json.loads(one(r'<script type="application/json" id="trip-data">(.*?)</script>', page))
+
+
+def static_html(doc, wx=None):
     """The whole itinerary as plain headings and lists."""
     plans = doc.get('plans') or [{'id': 'p1', 'trip': doc.get('trip', {}), 'items': doc.get('items', [])}]
     plan = next((p for p in plans if p.get('id') == doc.get('cur')), plans[0])
@@ -115,6 +122,9 @@ def static_html(doc):
         if it.get('fixed'):
             head += '　〔固定安排〕'
         sub = []
+        w = (wx or {}).get('items', {}).get(it.get('id'))
+        if w:
+            sub.append('天氣預報：' + w['t'] + 'C' + ('，' + w['w'] if w.get('w') else ''))
         if tr:
             if it.get('duration'):
                 sub.append('需時：' + esc(it['duration']))
@@ -150,6 +160,8 @@ def static_html(doc):
             info.append('資料更新：%s（香港時間）' % t.strftime('%Y-%m-%d %H:%M'))
         except ValueError:
             pass
+    if wx:
+        info.append('天氣預報更新：%s（香港時間，來源 Open-Meteo；沒有寫落雨或落雪，即機會低於 30%%）' % wx['label'])
     if info:
         out.append('<p>%s</p>' % '｜'.join(info))
 
@@ -194,6 +206,8 @@ def build(src, dst='index.html'):
     start = page.index('<script id="app-js">') + len('<script id="app-js">')
     js = page[start:page.rindex('</script>')]
     doc = json.loads(data)
+    wx = weather.for_page(doc)
+    wx_json = json.dumps(wx, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c') if wx else ''
     out = (
         '<!DOCTYPE html>\n<html lang="zh-Hant">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
@@ -205,9 +219,10 @@ def build(src, dst='index.html'):
         '<style>#static{max-width:720px;margin:0 auto;padding:16px;line-height:1.6}#static h2{margin-top:24px}#static h3{margin-top:12px}.js #static{display:none}</style>\n'
         '</head>\n<body>\n'
         '<div id="app"><header class="top" id="top"></header><main id="main"><div id="static">\n'
-        + static_html(doc) +
+        + static_html(doc, wx) +
         '\n</div></main><div id="sheet-root"></div></div>\n'
         '<script type="application/json" id="trip-data">' + data + '</script>\n'
+        + ('<script type="application/json" id="weather-data">' + wx_json + '</script>\n' if wx else '') +
         '<script id="app-js">' + js + '</script>\n</body>\n</html>\n'
     )
     open(dst, 'w', encoding='utf-8').write(out)

@@ -1,0 +1,26 @@
+{
+  "places": [
+    {"name": "羽田", "lat": 35.549, "lon": 139.755, "match": ["羽田", "天空橋", "Haneda", "Tenkubashi"]},
+    {"name": "大塚", "lat": 35.731, "lon": 139.728, "match": ["大塚", "Otsuka"]},
+    {"name": "銀座", "lat": 35.671, "lon": 139.765, "match": ["銀座", "Ginza"]},
+    {"name": "京橋", "lat": 35.677, "lon": 139.770, "match": ["京橋", "Kyobashi"]},
+    {"name": "有樂町", "lat": 35.675, "lon": 139.763, "match": ["有樂町", "有楽町", "Yurakucho"]},
+    {"name": "鶯谷", "lat": 35.721, "lon": 139.778, "match": ["鶯谷", "Uguisudani"]},
+    {"name": "築地", "lat": 35.665, "lon": 139.771, "match": ["築地", "Tsukiji"]},
+    {"name": "新宿", "lat": 35.690, "lon": 139.700, "match": ["新宿", "Shinjuku"]},
+    {"name": "新橋", "lat": 35.666, "lon": 139.758, "match": ["新橋", "Shimbashi"]},
+    {"name": "日本橋", "lat": 35.681, "lon": 139.774, "match": ["日本橋", "Nihombashi", "Nihonbashi"]},
+    {"name": "上野", "lat": 35.708, "lon": 139.775, "match": ["上野", "Ueno"]},
+    {"name": "秋葉原", "lat": 35.698, "lon": 139.773, "match": ["秋葉原", "Akihabara"]},
+    {"name": "川口", "lat": 35.844, "lon": 139.739, "match": ["川口", "新井宿", "苺ぷらす", "Kawaguchi"]},
+    {"name": "大宮", "lat": 35.906, "lon": 139.624, "match": ["大宮", "Omiya"]},
+    {"name": "小山", "lat": 36.313, "lon": 139.790, "match": ["小山", "いちごの里", "道の駅思川", "Oyama", "Ichigo no Sato", "Omoigawa"]},
+    {"name": "栃木市", "lat": 36.378, "lon": 139.730, "match": ["栃木市", "巴波川", "Tochigi Kuranomachi", "Uzuma", "Korai Bridge"]},
+    {"name": "真岡", "lat": 36.430, "lon": 140.010, "match": ["真岡", "Twins Farm", "Moka"]},
+    {"name": "足利", "lat": 36.314, "lon": 139.520, "match": ["足利", "Ashikaga"]},
+    {"name": "宇都宮", "lat": 36.559, "lon": 139.898, "match": ["宇都宮", "Utsunomiya"]},
+    {"name": "成田", "lat": 35.772, "lon": 140.393, "match": ["成田", "Narita"]},
+    {"name": "秩父", "lat": 35.992, "lon": 139.085, "match": ["秩父", "Chichibu"]}
+  ],
+  "region_default": {"東京": "大塚", "栃木": "小山", "埼玉": "大宮"}
+}

@@ -7,7 +7,7 @@ copies its styles, data and script into a standalone page, and also writes the
 whole itinerary as plain HTML inside <main>, so that tools that do not run
 JavaScript (search previews, AI assistants) can read it. Browsers hide that plain
 copy and show the interactive page. The forecast in weather.json, if any, is added
-to each stop (see weather.py).
+to each stop and each day (see weather.py).
 """
 import datetime
 import html
@@ -161,7 +161,8 @@ def static_html(doc, wx=None):
         except ValueError:
             pass
     if wx:
-        info.append('天氣預報更新：%s（香港時間，來源 Open-Meteo；沒有寫落雨或落雪，即機會低於 30%%）' % wx['label'])
+        info.append('天氣預報更新：%s（香港時間）。來源：日本氣象廳網站，經整理。當日及翌日用每 3 小時預報；'
+                    '再之後的氣溫按每日最高、最低估算，標「約」。行程沒有寫落雨或落雪，即該時段降水機會低於 30%%' % wx['label'])
     if info:
         out.append('<p>%s</p>' % '｜'.join(info))
 
@@ -177,6 +178,10 @@ def static_html(doc, wx=None):
             out.append('<h2>%s</h2>' % esc(head))
             if days.get(iso, {}).get('hotel'):
                 out.append('<p>住宿：%s</p>' % esc(days[iso]['hotel']))
+            fc = (wx or {}).get('days', {}).get(iso)
+            if fc:
+                out.append('<p>氣象廳預報：%s</p>' % '；'.join(esc('，'.join(
+                    x for x in (l['n'] + ' ' + l['t'], l.get('hl'), '降水機會 %d%%' % l['pop'] if 'pop' in l else '') if x)) for l in fc['lines']))
             for key, label in SLOTS:
                 its = sorted((i for i in items if i.get('date') == iso and i.get('slot', 'am') == key), key=lambda i: i.get('order', 0))
                 if its:

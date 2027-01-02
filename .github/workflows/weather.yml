@@ -1,12 +1,21 @@
-# Refreshes the forecast on the itinerary every morning around 6 am Hong Kong time.
-# GitHub may start scheduled jobs late, so there is a second run; it does nothing if the first one worked.
+# Keeps the forecast on the itinerary current, from the Japan Meteorological Agency (see weather.py).
+#   around 7 am Hong Kong time    every day of the trip
+#   every 3 hours after that      today's stops only
+# GitHub may start scheduled jobs late, so the morning update has a second run; it does nothing if the first one worked.
 # weather.py stops by itself once the last day of the trip has passed.
 name: Daily weather
 on:
   schedule:
-    - cron: '43 21 * 1 *'   # 5:43 am HKT
-    - cron: '17 22 * 1 *'   # 6:17 am HKT
+    - cron: '43 22 * 1 *'                  # 6:43 am HKT: all days
+    - cron: '17 23 * 1 *'                  # 7:17 am HKT: all days again, only if the first run did not work
+    - cron: '13 2,5,8,11,14,17,20 * 1 *'   # 10:13 am, 1:13 pm, 4:13, 7:13, 10:13 pm, 1:13 am, 4:13 am HKT: today only
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'all = every day of the trip, today = today only'
+        type: choice
+        options: [all, today]
+        default: all
 permissions:
   contents: write
   pages: write
@@ -18,7 +27,17 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Fetch the forecast
-        run: python3 weather.py ${{ github.event_name == 'schedule' && '--backup' || '' }}
+        env:
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          case "$EVENT:$CRON:$MODE" in
+            schedule:13\ *) python3 weather.py --today ;;
+            schedule:*)     python3 weather.py --backup ;;
+            *:today)        python3 weather.py --today ;;
+            *)              python3 weather.py ;;
+          esac
       - name: Save it
         env:
           GH_TOKEN: ${{ github.token }}

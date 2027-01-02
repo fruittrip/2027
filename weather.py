@@ -33,6 +33,7 @@ HKT = dt.timezone(dt.timedelta(hours=8))
 SLOT_ORDER = {'am': 0, 'pm': 1, 'eve': 2}
 SLOT_FROM = {'am': 8 * 60, 'pm': 13 * 60, 'eve': 18 * 60}
 WET_POP = 30      # show rain or snow from this chance of precipitation (%)
+BACK_BY = 21 * 60 # back at the hotel by 9 pm by default, on every day but the first and the last
 
 # JMA's forecast weather codes (天気予報用テロップ番号)
 TELOPS = {
@@ -387,17 +388,49 @@ def day_line(area, date, name, short):
     return line
 
 
+def day_range(store, rows, date, until):
+    """Coldest and warmest forecast while out that day: from the first stop to the end of the last one, or to
+    `until` (minutes) if that is later. In a gap after a stop the place is still that stop's. A ride counts at
+    its start only, as on its card, and a day that ends with a ride is not stretched to `until`.
+    Returns (low, high, True if any value is an estimate), or None."""
+    if not rows:
+        return None
+    ride = lambda row: row[0].get('type') == 'transit'
+    first, last = rows[0][2], max(max(e for _, _, _, e in rows), 0 if ride(rows[-1]) else until or 0)
+    marks = sorted(set(range(first, last, 30)) | {last} | {s for _, _, s, _ in rows})
+    points, got = {}, []
+    for m in marks:
+        row = next((r for r in reversed(rows) if r[2] <= m), rows[0])
+        if ride(row) and m != row[2]:
+            continue
+        code = area_of(row[1])
+        area = store['areas'].get(code)
+        if not area:
+            continue
+        if code not in points:
+            points[code] = forecast_points(area, date)
+        t, official = temperature(area, date, min(m, 24 * 60 - 1), points[code])
+        if t is not None:
+            got.append((t, official))
+    if not got:
+        return None
+    return min(t for t, _ in got), max(t for t, _ in got), not all(ok for _, ok in got)
+
+
 def for_page(doc):
     """What build.py puts in the page: per stop {t, p, k, w, s, e}; per day the areas' forecasts (lines), the
-    rain or snow labels (wet) and the coldest to warmest temperature over that day's stops (r)."""
+    rain or snow labels (wet) and the coldest to warmest temperature while out that day (r): from the first stop
+    until the last one ends, and on the days between the first and the last, until BACK_BY at least."""
     store = load(STORE)
     if not store or store.get('source') != 'jma' or not store.get('updated'):
         return None
     plan = current_plan(doc)
     items, days = {}, {}
-    for date in trip_dates(plan['trip']):
+    dates = trip_dates(plan['trip'])
+    for date in dates:
         seen, lows, highs, rough = [], [], [], False
-        for it, place, start, end in day_plan(plan['trip'], plan['items'], date):
+        rows = day_plan(plan['trip'], plan['items'], date)
+        for it, place, start, end in rows:
             code = area_of(place)
             area = store['areas'].get(code)
             if not area:
@@ -417,8 +450,9 @@ def for_page(doc):
             same = len(wet) == len(lines) and len({x['w'] for x in wet}) == 1
             chips = [{'k': x['k'], 'w': x['w'] if len(lines) == 1 or same else x['a'] + ' ' + x['w']} for x in wet]
             days[date] = {'lines': lines, 'wet': chips[:1] if same else chips}
-        if lows:
-            lo, hi = min(lows), max(highs)
+        out = day_range(store, rows, date, 0 if date in (dates[0], dates[-1]) else BACK_BY)
+        if lows and out:
+            lo, hi, rough = min(lows + [round(out[0])]), max(highs + [round(out[1])]), rough or out[2]
             days[date]['r'] = ('約' if rough else '') + (deg(lo) + '°' if lo == hi else deg(lo) + '～' + deg(hi) + '°')
     t = dt.datetime.fromisoformat(store['updated']).astimezone(HKT)
     label = '%d/%d %d:%02d %s' % (t.day, t.month, t.hour % 12 or 12, t.minute, 'am' if t.hour < 12 else 'pm')

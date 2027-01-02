@@ -180,7 +180,8 @@ def static_html(doc, wx=None):
                 out.append('<p>住宿：%s</p>' % esc(days[iso]['hotel']))
             fc = (wx or {}).get('days', {}).get(iso)
             if fc and fc.get('r'):
-                out.append('<p>當日行程氣溫（各行程最低至最高）：%sC</p>' % esc(fc['r']))
+                out.append('<p>當日外出期間氣溫（最低至最高；第一個行程起計，預設夜晚 9 點返酒店，首尾兩日只計到最後一個行程）：%sC</p>'
+                           % esc(fc['r']))
             if fc and fc.get('lines'):
                 out.append('<p>氣象廳預報：%s</p>' % '；'.join(esc('，'.join(
                     x for x in (l['n'] + ' ' + l['t'], l.get('hl'), '降水機會 %d%%' % l['pop'] if 'pop' in l else '') if x)) for l in fc['lines']))

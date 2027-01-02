@@ -334,7 +334,7 @@ def stop_weather(area, date, start, end, moving):
         return None
     temps, official = [t for t, _ in got], all(ok for _, ok in got)
     lo, hi = round(min(temps)), round(max(temps))
-    out = {'t': ('' if official else '約') + (deg(lo) + '°' if hi - lo < 2 else deg(lo) + '～' + deg(hi) + '°')}
+    out = {'t': ('' if official else '約') + (deg(lo) + '°' if hi - lo < 2 else deg(lo) + '～' + deg(hi) + '°'), 'lo': lo, 'hi': hi}
     day = area.get('days', {}).get(date, {})
     if official:
         point = area.get('point', '')
@@ -388,14 +388,15 @@ def day_line(area, date, name, short):
 
 
 def for_page(doc):
-    """What build.py puts in the page: per stop {t, p, k, w, s, e} and per day the areas' forecasts."""
+    """What build.py puts in the page: per stop {t, p, k, w, s, e}; per day the areas' forecasts (lines), the
+    rain or snow labels (wet) and the coldest to warmest temperature over that day's stops (r)."""
     store = load(STORE)
     if not store or store.get('source') != 'jma' or not store.get('updated'):
         return None
     plan = current_plan(doc)
     items, days = {}, {}
     for date in trip_dates(plan['trip']):
-        seen = []
+        seen, lows, highs, rough = [], [], [], False
         for it, place, start, end in day_plan(plan['trip'], plan['items'], date):
             code = area_of(place)
             area = store['areas'].get(code)
@@ -405,14 +406,20 @@ def for_page(doc):
                 seen.append(code)
             w = stop_weather(area, date, start, end, it.get('type') == 'transit')
             if w:
+                lows.append(w.pop('lo'))
+                highs.append(w.pop('hi'))
+                rough = rough or bool(w.get('e'))
                 items[it['id']] = w
         lines = [x for x in (day_line(store['areas'][c], date, PLACES['areas'][c]['name'], PLACES['areas'][c]['short'])
                              for c in seen) if x]
-        if lines:
+        if lines or lows:
             wet = [x for x in lines if x.get('w')]
             same = len(wet) == len(lines) and len({x['w'] for x in wet}) == 1
             chips = [{'k': x['k'], 'w': x['w'] if len(lines) == 1 or same else x['a'] + ' ' + x['w']} for x in wet]
             days[date] = {'lines': lines, 'wet': chips[:1] if same else chips}
+        if lows:
+            lo, hi = min(lows), max(highs)
+            days[date]['r'] = ('約' if rough else '') + (deg(lo) + '°' if lo == hi else deg(lo) + '～' + deg(hi) + '°')
     t = dt.datetime.fromisoformat(store['updated']).astimezone(HKT)
     label = '%d/%d %d:%02d %s' % (t.day, t.month, t.hour % 12 or 12, t.minute, 'am' if t.hour < 12 else 'pm')
     return {'updated': store['updated'], 'full': store.get('full') or store['updated'], 'label': label,

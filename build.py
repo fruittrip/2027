@@ -179,7 +179,9 @@ def static_html(doc, wx=None):
             if days.get(iso, {}).get('hotel'):
                 out.append('<p>住宿：%s</p>' % esc(days[iso]['hotel']))
             fc = (wx or {}).get('days', {}).get(iso)
-            if fc:
+            if fc and fc.get('r'):
+                out.append('<p>當日行程氣溫（各行程最低至最高）：%sC</p>' % esc(fc['r']))
+            if fc and fc.get('lines'):
                 out.append('<p>氣象廳預報：%s</p>' % '；'.join(esc('，'.join(
                     x for x in (l['n'] + ' ' + l['t'], l.get('hl'), '降水機會 %d%%' % l['pop'] if 'pop' in l else '') if x)) for l in fc['lines']))
             for key, label in SLOTS:
